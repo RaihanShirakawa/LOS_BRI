@@ -24,14 +24,114 @@ function Dashboard() {
     return applications.filter(app => app.status === status).length;
   };
 
-  const getMyApplications = () => {
-    if (user.role === 'RM') {
-      return applications.filter(app => app.ownerId === user.id);
+  // Role-based task filtering
+  const getMyTasks = () => {
+    switch (user.role) {
+      case 'RM':
+        // RM sees their own applications
+        return applications.filter(app => app.ownerId === user.id);
+      
+      case 'Credit_Analyst':
+        // Analyst sees applications that are submitted and need analysis
+        return applications.filter(app =>
+          app.status === APPLICATION_STATUS.SUBMITTED ||
+          app.status === APPLICATION_STATUS.IN_REVIEW
+        );
+      
+      case 'Approver':
+        // Approver sees applications that have been analyzed and need approval
+        return applications.filter(app =>
+          app.status === APPLICATION_STATUS.IN_REVIEW
+        );
+      
+      case 'Admin':
+        // Admin sees all applications
+        return applications;
+      
+      default:
+        return [];
     }
-    return applications;
   };
 
-  const myApplications = getMyApplications();
+  const myTasks = getMyTasks();
+
+  // Get task-specific counts for each role
+  const getTaskCounts = () => {
+    switch (user.role) {
+      case 'RM':
+        return {
+          total: myTasks.length,
+          draft: myTasks.filter(app => app.status === APPLICATION_STATUS.DRAFT).length,
+          submitted: myTasks.filter(app => app.status === APPLICATION_STATUS.SUBMITTED).length,
+          inReview: myTasks.filter(app => app.status === APPLICATION_STATUS.IN_REVIEW).length,
+          approved: myTasks.filter(app => app.status === APPLICATION_STATUS.APPROVED).length,
+        };
+      
+      case 'Credit_Analyst':
+        return {
+          total: myTasks.length,
+          pending: myTasks.filter(app => app.status === APPLICATION_STATUS.SUBMITTED).length,
+          analyzing: myTasks.filter(app => app.status === APPLICATION_STATUS.IN_REVIEW).length,
+          completed: applications.filter(app =>
+            app.status === APPLICATION_STATUS.APPROVED ||
+            app.status === APPLICATION_STATUS.REJECTED
+          ).length,
+        };
+      
+      case 'Approver':
+        return {
+          total: myTasks.length,
+          pending: myTasks.filter(app => app.status === APPLICATION_STATUS.IN_REVIEW).length,
+          approved: applications.filter(app => app.status === APPLICATION_STATUS.APPROVED).length,
+          rejected: applications.filter(app => app.status === APPLICATION_STATUS.REJECTED).length,
+        };
+      
+      case 'Admin':
+        return {
+          total: applications.length,
+          draft: applications.filter(app => app.status === APPLICATION_STATUS.DRAFT).length,
+          inReview: applications.filter(app => app.status === APPLICATION_STATUS.IN_REVIEW).length,
+          approved: applications.filter(app => app.status === APPLICATION_STATUS.APPROVED).length,
+        };
+      
+      default:
+        return { total: 0 };
+    }
+  };
+
+  const taskCounts = getTaskCounts();
+
+  // Get role-specific title
+  const getTaskListTitle = () => {
+    switch (user.role) {
+      case 'RM':
+        return 'My Applications';
+      case 'Credit_Analyst':
+        return 'Applications to Analyze';
+      case 'Approver':
+        return 'Applications Pending Approval';
+      case 'Admin':
+        return 'All Applications';
+      default:
+        return 'Applications';
+    }
+  };
+
+  // Get role-specific empty message
+  const getEmptyMessage = () => {
+    switch (user.role) {
+      case 'RM':
+        return 'You have no applications yet.';
+      case 'Credit_Analyst':
+        return 'No applications pending analysis.';
+      case 'Approver':
+        return 'No applications pending approval.';
+      case 'Admin':
+        return 'No applications in the system.';
+      default:
+        return 'No applications found.';
+    }
+  };
 
   return (
     <div style={styles.container}>
@@ -46,69 +146,179 @@ function Dashboard() {
         </button>
       </div>
 
-      {/* Stats Cards */}
+      {/* Stats Cards - Role-based */}
       <div style={styles.statsGrid}>
-        <div style={{...styles.statCard, ...styles.statCardBlue}}>
-          <div style={styles.statNumber}>{myApplications.length}</div>
-          <div style={styles.statLabel}>Total Applications</div>
-        </div>
-        
-        <div style={{...styles.statCard, ...styles.statCardYellow}}>
-          <div style={styles.statNumber}>{getStatusCount(APPLICATION_STATUS.DRAFT)}</div>
-          <div style={styles.statLabel}>Draft</div>
-        </div>
-        
-        <div style={{...styles.statCard, ...styles.statCardOrange}}>
-          <div style={styles.statNumber}>{getStatusCount(APPLICATION_STATUS.IN_REVIEW)}</div>
-          <div style={styles.statLabel}>In Review</div>
-        </div>
-        
-        <div style={{...styles.statCard, ...styles.statCardGreen}}>
-          <div style={styles.statNumber}>{getStatusCount(APPLICATION_STATUS.APPROVED)}</div>
-          <div style={styles.statLabel}>Approved</div>
-        </div>
+        {user.role === 'RM' && (
+          <>
+            <div style={{...styles.statCard, ...styles.statCardBlue}}>
+              <div style={styles.statNumber}>{taskCounts.total}</div>
+              <div style={styles.statLabel}>My Applications</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardYellow}}>
+              <div style={styles.statNumber}>{taskCounts.draft}</div>
+              <div style={styles.statLabel}>Draft</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardOrange}}>
+              <div style={styles.statNumber}>{taskCounts.submitted}</div>
+              <div style={styles.statLabel}>Submitted</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardGreen}}>
+              <div style={styles.statNumber}>{taskCounts.approved}</div>
+              <div style={styles.statLabel}>Approved</div>
+            </div>
+          </>
+        )}
+
+        {user.role === 'Credit_Analyst' && (
+          <>
+            <div style={{...styles.statCard, ...styles.statCardBlue}}>
+              <div style={styles.statNumber}>{taskCounts.total}</div>
+              <div style={styles.statLabel}>My Tasks</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardOrange}}>
+              <div style={styles.statNumber}>{taskCounts.pending}</div>
+              <div style={styles.statLabel}>Pending Analysis</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardYellow}}>
+              <div style={styles.statNumber}>{taskCounts.analyzing}</div>
+              <div style={styles.statLabel}>In Analysis</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardGreen}}>
+              <div style={styles.statNumber}>{taskCounts.completed}</div>
+              <div style={styles.statLabel}>Completed</div>
+            </div>
+          </>
+        )}
+
+        {user.role === 'Approver' && (
+          <>
+            <div style={{...styles.statCard, ...styles.statCardBlue}}>
+              <div style={styles.statNumber}>{taskCounts.total}</div>
+              <div style={styles.statLabel}>Pending Approval</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardOrange}}>
+              <div style={styles.statNumber}>{taskCounts.pending}</div>
+              <div style={styles.statLabel}>Awaiting Decision</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardGreen}}>
+              <div style={styles.statNumber}>{taskCounts.approved}</div>
+              <div style={styles.statLabel}>Approved</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardRed}}>
+              <div style={styles.statNumber}>{taskCounts.rejected}</div>
+              <div style={styles.statLabel}>Rejected</div>
+            </div>
+          </>
+        )}
+
+        {user.role === 'Admin' && (
+          <>
+            <div style={{...styles.statCard, ...styles.statCardBlue}}>
+              <div style={styles.statNumber}>{taskCounts.total}</div>
+              <div style={styles.statLabel}>Total Applications</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardYellow}}>
+              <div style={styles.statNumber}>{taskCounts.draft}</div>
+              <div style={styles.statLabel}>Draft</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardOrange}}>
+              <div style={styles.statNumber}>{taskCounts.inReview}</div>
+              <div style={styles.statLabel}>In Review</div>
+            </div>
+            <div style={{...styles.statCard, ...styles.statCardGreen}}>
+              <div style={styles.statNumber}>{taskCounts.approved}</div>
+              <div style={styles.statLabel}>Approved</div>
+            </div>
+          </>
+        )}
       </div>
 
-      {/* Quick Actions */}
+      {/* Quick Actions - Role-based */}
       <div style={styles.section}>
         <h2 style={styles.sectionTitle}>Quick Actions</h2>
         <div style={styles.actionsGrid}>
           {user.role === 'RM' && (
-            <button style={styles.actionButton} onClick={() => alert('Create Application - Coming Soon!')}>
-              <span style={styles.actionIcon}>➕</span>
-              <span>Create New Application</span>
-            </button>
+            <>
+              <button style={styles.actionButton} onClick={() => alert('Create Application - Coming Soon!')}>
+                <span style={styles.actionIcon}>➕</span>
+                <span>Create New Application</span>
+              </button>
+              <button style={styles.actionButton} onClick={() => alert('My Applications - Coming Soon!')}>
+                <span style={styles.actionIcon}>📋</span>
+                <span>My Applications</span>
+              </button>
+              <button style={styles.actionButton} onClick={() => alert('Upload Documents - Coming Soon!')}>
+                <span style={styles.actionIcon}>📄</span>
+                <span>Upload Documents</span>
+              </button>
+            </>
           )}
           
-          <button style={styles.actionButton} onClick={() => alert('View Applications - Coming Soon!')}>
-            <span style={styles.actionIcon}>📋</span>
-            <span>View All Applications</span>
-          </button>
+          {user.role === 'Credit_Analyst' && (
+            <>
+              <button style={styles.actionButton} onClick={() => alert('Pending Analysis - Coming Soon!')}>
+                <span style={styles.actionIcon}>⏳</span>
+                <span>Pending Analysis</span>
+              </button>
+              <button style={styles.actionButton} onClick={() => alert('Run Agent Analysis - Coming Soon!')}>
+                <span style={styles.actionIcon}>🤖</span>
+                <span>Run Agent Analysis</span>
+              </button>
+              <button style={styles.actionButton} onClick={() => alert('Generate Memo - Coming Soon!')}>
+                <span style={styles.actionIcon}>📝</span>
+                <span>Generate Credit Memo</span>
+              </button>
+            </>
+          )}
           
-          {(user.role === 'Credit_Analyst' || user.role === 'Approver') && (
-            <button style={styles.actionButton} onClick={() => alert('Pending Reviews - Coming Soon!')}>
-              <span style={styles.actionIcon}>⏳</span>
-              <span>Pending Reviews</span>
-            </button>
+          {user.role === 'Approver' && (
+            <>
+              <button style={styles.actionButton} onClick={() => alert('Pending Approvals - Coming Soon!')}>
+                <span style={styles.actionIcon}>⏳</span>
+                <span>Pending Approvals</span>
+              </button>
+              <button style={styles.actionButton} onClick={() => alert('Review Applications - Coming Soon!')}>
+                <span style={styles.actionIcon}>✅</span>
+                <span>Review Applications</span>
+              </button>
+              <button style={styles.actionButton} onClick={() => alert('Approval History - Coming Soon!')}>
+                <span style={styles.actionIcon}>📊</span>
+                <span>Approval History</span>
+              </button>
+            </>
           )}
           
           {user.role === 'Admin' && (
-            <button style={styles.actionButton} onClick={() => alert('Admin Panel - Coming Soon!')}>
-              <span style={styles.actionIcon}>⚙️</span>
-              <span>Admin Settings</span>
-            </button>
+            <>
+              <button style={styles.actionButton} onClick={() => alert('All Applications - Coming Soon!')}>
+                <span style={styles.actionIcon}>📋</span>
+                <span>All Applications</span>
+              </button>
+              <button style={styles.actionButton} onClick={() => alert('User Management - Coming Soon!')}>
+                <span style={styles.actionIcon}>👥</span>
+                <span>User Management</span>
+              </button>
+              <button style={styles.actionButton} onClick={() => alert('Audit Logs - Coming Soon!')}>
+                <span style={styles.actionIcon}>📜</span>
+                <span>Audit Logs</span>
+              </button>
+              <button style={styles.actionButton} onClick={() => alert('System Settings - Coming Soon!')}>
+                <span style={styles.actionIcon}>⚙️</span>
+                <span>System Settings</span>
+              </button>
+            </>
           )}
         </div>
       </div>
 
-      {/* Recent Applications */}
+      {/* Role-based Task List */}
       <div style={styles.section}>
-        <h2 style={styles.sectionTitle}>Recent Applications</h2>
+        <h2 style={styles.sectionTitle}>{getTaskListTitle()}</h2>
         {loading ? (
-          <div style={styles.loading}>Loading applications...</div>
-        ) : myApplications.length === 0 ? (
+          <div style={styles.loading}>Loading tasks...</div>
+        ) : myTasks.length === 0 ? (
           <div style={styles.empty}>
-            <p>No applications found.</p>
+            <p>{getEmptyMessage()}</p>
             {user.role === 'RM' && (
               <p style={styles.emptyHint}>Click "Create New Application" to get started!</p>
             )}
@@ -122,12 +332,14 @@ function Dashboard() {
                   <th style={styles.th}>Applicant Name</th>
                   <th style={styles.th}>Loan Amount</th>
                   <th style={styles.th}>Status</th>
-                  <th style={styles.th}>Created Date</th>
+                  <th style={styles.th}>
+                    {user.role === 'RM' ? 'Created Date' : 'Submitted Date'}
+                  </th>
                   <th style={styles.th}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {myApplications.slice(0, 10).map((app) => (
+                {myTasks.slice(0, 10).map((app) => (
                   <tr key={app.id} style={styles.tableRow}>
                     <td style={styles.td}>{app.id}</td>
                     <td style={styles.td}>{app.applicantName || 'N/A'}</td>
@@ -150,12 +362,38 @@ function Dashboard() {
                       {new Date(app.createdAt).toLocaleDateString('id-ID')}
                     </td>
                     <td style={styles.td}>
-                      <button 
-                        style={styles.viewButton}
-                        onClick={() => alert(`View Application ${app.id} - Coming Soon!`)}
-                      >
-                        View
-                      </button>
+                      {user.role === 'RM' && (
+                        <button
+                          style={styles.viewButton}
+                          onClick={() => alert(`Edit Application ${app.id} - Coming Soon!`)}
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {user.role === 'Credit_Analyst' && (
+                        <button
+                          style={{...styles.viewButton, background: '#ff9800'}}
+                          onClick={() => alert(`Analyze Application ${app.id} - Coming Soon!`)}
+                        >
+                          Analyze
+                        </button>
+                      )}
+                      {user.role === 'Approver' && (
+                        <button
+                          style={{...styles.viewButton, background: '#4caf50'}}
+                          onClick={() => alert(`Review Application ${app.id} - Coming Soon!`)}
+                        >
+                          Review
+                        </button>
+                      )}
+                      {user.role === 'Admin' && (
+                        <button
+                          style={styles.viewButton}
+                          onClick={() => alert(`View Application ${app.id} - Coming Soon!`)}
+                        >
+                          View
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -247,6 +485,9 @@ const styles = {
   },
   statCardGreen: {
     borderTop: '4px solid #4caf50',
+  },
+  statCardRed: {
+    borderTop: '4px solid #f44336',
   },
   statNumber: {
     fontSize: '36px',
